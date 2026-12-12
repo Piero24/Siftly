@@ -69,19 +69,25 @@ jobs:
               --jq '.artifacts[] | select(.name == "github-pages") | .id' || true
           }
 
-          for _ in $(seq 1 20); do
+          delete_failed=0
+
+          for _ in $(seq 1 30); do
             ids=$(list_ids)
             count=$(printf '%s' "$ids" | grep -c . || true)
 
             if [ "$count" -gt 1 ]; then
               keep=$(printf '%s\n' "$ids" | sort -n | tail -1)
               for id in $ids; do
-                if [ "$id" != "$keep" ]; then
-                  echo "removing duplicate artifact $id"
-                  gh api -X DELETE "repos/$REPO/actions/artifacts/$id" || true
+                [ "$id" = "$keep" ] && continue
+                echo "removing duplicate artifact $id"
+                if ! gh api -X DELETE "repos/$REPO/actions/artifacts/$id"; then
+                  echo "::warning::failed to delete duplicate artifact $id, retrying"
+                  delete_failed=1
                 fi
               done
-              count=1
+              # re-list on the next iteration instead of assuming success
+              sleep 2
+              continue
             fi
 
             if [ "$count" -eq 1 ]; then
@@ -92,7 +98,11 @@ jobs:
             sleep 3
           done
 
-          echo "::error::no github-pages artifact appeared for this run"
+          if [ "$delete_failed" -eq 1 ]; then
+            echo "::error::could not delete the duplicate github-pages artifacts, rerun the workflow"
+          else
+            echo "::error::no github-pages artifact appeared for this run"
+          fi
           exit 1
 
       - name: Deploy to GitHub Pages
