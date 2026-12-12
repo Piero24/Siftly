@@ -13,6 +13,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write
 
 concurrency:
   group: pages
@@ -54,6 +55,45 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: documentation/build
+
+      # deploy-pages fails when the artifact is not yet listed, or when a
+      # re-run left two artifacts with the same name.
+      - name: Wait for the Pages artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          list_ids() {
+            gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --paginate \
+              --jq '.artifacts[] | select(.name == "github-pages") | .id' || true
+          }
+
+          for _ in $(seq 1 20); do
+            ids=$(list_ids)
+            count=$(printf '%s' "$ids" | grep -c . || true)
+
+            if [ "$count" -gt 1 ]; then
+              keep=$(printf '%s\n' "$ids" | sort -n | tail -1)
+              for id in $ids; do
+                if [ "$id" != "$keep" ]; then
+                  echo "removing duplicate artifact $id"
+                  gh api -X DELETE "repos/$REPO/actions/artifacts/$id" || true
+                fi
+              done
+              count=1
+            fi
+
+            if [ "$count" -eq 1 ]; then
+              echo "github-pages artifact is ready"
+              exit 0
+            fi
+
+            sleep 3
+          done
+
+          echo "::error::no github-pages artifact appeared for this run"
+          exit 1
 
       - name: Deploy to GitHub Pages
         id: deployment
