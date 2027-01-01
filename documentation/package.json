@@ -22,7 +22,8 @@
     "p-queue": "^9.1.2",
     "prism-react-renderer": "^2.3.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "html-minifier-terser": "file:./html-passthrough"
   },
   "devDependencies": {
     "@docusaurus/module-type-aliases": "^3.10.0",
@@ -52,7 +53,8 @@
     "cross-spawn": "7.1.1",
     "http-proxy-middleware": "2.0.12",
     "webpack-dev-middleware": "7.4.6",
-    "websocket-driver": "0.8.3"
+    "websocket-driver": "0.8.3",
+    "html-minifier-terser": "$html-minifier-terser"
   },
   "browserslist": {
     "production": [
